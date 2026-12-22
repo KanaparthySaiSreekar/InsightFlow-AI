@@ -1,7 +1,7 @@
 # Core Framework
 fastapi==0.109.0
 uvicorn[standard]==0.27.0
-pydantic==2.5.3
+pydantic[email]==2.12.5
 pydantic-settings==2.1.0
 
 # Database
@@ -19,11 +19,10 @@ python-multipart==0.0.6
 bcrypt==4.1.2
 
 # LLM Integration
-langchain==0.1.5
-langchain-openai==0.0.5
-langchain-google-genai==0.0.6
-langchain-anthropic==0.0.2
-openai==1.10.0
+langchain-core==1.9.6
+langchain-openai==1.8.11
+langchain-google-genai==4.6.1
+langchain-anthropic==1.9.2
 
 # Data Processing
 pandas==2.2.0

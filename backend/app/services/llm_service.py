@@ -2,9 +2,17 @@ from typing import Dict, Any, Optional, List
 from langchain_openai import ChatOpenAI
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_anthropic import ChatAnthropic
-from langchain.prompts import ChatPromptTemplate
-from langchain.schema import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 import json
+import os
+
+
+def _strip_code_fence(text: str) -> str:
+    """Return the content of a reply without the ``` lines some models put around it."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1].rsplit("```", 1)[0]
+    return text.strip()
 
 
 class LLMService:
@@ -18,23 +26,22 @@ class LLMService:
 
     def _initialize_llm(self):
         """Initialize the appropriate LLM based on provider."""
+        # No temperature: current models accept only their default
         if self.provider == "openai":
             return ChatOpenAI(
-                model="gpt-4o",
+                model=os.getenv("OPENAI_MODEL", "gpt-6-luna"),
                 api_key=self.api_key,
-                temperature=0,
             )
         elif self.provider == "google":
             return ChatGoogleGenerativeAI(
-                model="gemini-1.5-pro",
+                model=os.getenv("GOOGLE_MODEL", "gemini-3.8-flash"),
                 google_api_key=self.api_key,
-                temperature=0,
             )
         elif self.provider == "anthropic":
             return ChatAnthropic(
-                model="claude-3-5-sonnet-20241022",
+                model=os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-6"),
                 api_key=self.api_key,
-                temperature=0,
+                max_tokens=16000,
             )
         else:
             raise ValueError(f"Unsupported provider: {self.provider}")
@@ -67,7 +74,7 @@ Return ONLY valid JSON, no other text."""
 
         try:
             response = self.llm.invoke(messages)
-            content = response.content
+            content = _strip_code_fence(response.text)
 
             # Try to parse the JSON
             schema_json = json.loads(content)
@@ -119,13 +126,7 @@ Return ONLY the SQL query, no explanations or markdown."""
 
         try:
             response = self.llm.invoke(messages)
-            sql_query = response.content.strip()
-
-            # Clean up the SQL (remove markdown code blocks if present)
-            if sql_query.startswith("```sql"):
-                sql_query = sql_query.replace("```sql", "").replace("```", "").strip()
-            elif sql_query.startswith("```"):
-                sql_query = sql_query.replace("```", "").strip()
+            sql_query = _strip_code_fence(response.text)
 
             return {"success": True, "sql": sql_query}
         except Exception as e:
@@ -160,13 +161,7 @@ Return ONLY the corrected SQL query, nothing else."""
 
         try:
             response = self.llm.invoke(messages)
-            sql_query = response.content.strip()
-
-            # Clean up the SQL
-            if sql_query.startswith("```sql"):
-                sql_query = sql_query.replace("```sql", "").replace("```", "").strip()
-            elif sql_query.startswith("```"):
-                sql_query = sql_query.replace("```", "").strip()
+            sql_query = _strip_code_fence(response.text)
 
             return {"success": True, "sql": sql_query}
         except Exception as e:
@@ -214,7 +209,7 @@ Return ONLY valid JSON."""
 
         try:
             response = self.llm.invoke(messages)
-            content = response.content.strip()
+            content = _strip_code_fence(response.text)
 
             # Parse JSON
             interpretation = json.loads(content)
